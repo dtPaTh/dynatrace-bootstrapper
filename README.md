@@ -121,13 +121,21 @@ The `dynatrace-bootstrapper` is a small CLI binary built into a [Dynatrace CodeM
   - Defaults to `false`
 - The `--suppress-error` arg will silence any errors, causing the executable to return with an exit code 0 even if an error occurred. Intended purpose is to not block the application container from starting, if used as init-container.
 
+#### `--keep-alive`
+
+*Example*: `--keep-alive`
+
+- This is an **optional** arg
+  - Defaults to `false`
+- The `--keep-alive` arg will prevent the process from exiting. This can be useed for e.g. side-car integrations to keep the container up and running.
+
 #### `--debug`
 
 *Example*: `--debug`
 
 - This is an **optional** arg
   - Defaults to `false`
-- The `--debug` arg will enabled the debug logs.
+- The `--debug` arg will enable the debug logs.
 
 ## Development
 

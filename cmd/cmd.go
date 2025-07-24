@@ -7,6 +7,8 @@ import (
 	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/configure"
 	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/move"
 	"github.com/Dynatrace/dynatrace-bootstrapper/pkg/version"
+	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/keepalive"
+
 	"github.com/go-logr/logr"
 	"github.com/go-logr/zapr"
 	"github.com/spf13/afero"
@@ -22,6 +24,7 @@ const (
 	TargetFolderFlag   = "target"
 	DebugFlag          = "debug"
 	SuppressErrorsFlag = "suppress-error"
+	KeepAliveFlag      = "keep-alive"
 )
 
 func New(fs afero.Fs) *cobra.Command {
@@ -44,6 +47,7 @@ var (
 	log                 logr.Logger
 	isDebug             bool
 	areErrorsSuppressed bool
+	keepAlive           bool
 
 	sourceFolder string
 	targetFolder string
@@ -63,6 +67,9 @@ func AddFlags(cmd *cobra.Command) {
 	cmd.PersistentFlags().BoolVar(&areErrorsSuppressed, SuppressErrorsFlag, false, "(Optional) Always return exit code 0, even on error")
 
 	cmd.PersistentFlags().Lookup(SuppressErrorsFlag).NoOptDefVal = "true"
+
+	cmd.PersistentFlags().BoolVar(&keepAlive, KeepAliveFlag, false, "(Optional) Prevents the process from exiting.")
+	
 }
 
 func run(fs afero.Fs) func(cmd *cobra.Command, _ []string) error {
@@ -116,6 +123,11 @@ func run(fs afero.Fs) func(cmd *cobra.Command, _ []string) error {
 			log.Error(err, "error during enrichment")
 
 			return err
+		}
+
+		if keepAlive {
+			stopChan := make(chan struct{})
+			keepalive.KeepAlive(log, stopChan)
 		}
 
 		return nil
