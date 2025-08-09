@@ -32,6 +32,14 @@ The `dynatrace-bootstrapper` is a small CLI binary built into a [Dynatrace CodeM
 - This is an **optional** arg
 - The `--work` arg defines the base path for a tmp folder, this is where the command will do its work, to make sure the operations are atomic. It must be on the same disk as the target folder.
 
+#### `--update`
+
+*Example*: `--update`
+
+- This is an **optional** arg
+  - Defaults to `false`
+- The `--update` arg enables an update workflow. The directory as specified by the `--target` parameter is the base-path appended with the source agent version as the new target path. A symlink using the base-path+`/current` is created to point to the version specific path. E.g. if `--target` is set `/home/dynatrace/oneagent`, the symlink that points to the recently copied agent directory is `/home/dynatrace/oneagent/current`, linking to e.g. `/home/dynatrace/oneagent/1.317.61.20250731-154855`
+
 #### `--technology`
 
 *Example*: `--technology="python,java"`

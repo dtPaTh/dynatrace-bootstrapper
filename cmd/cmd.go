@@ -8,6 +8,7 @@ import (
 	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/move"
 	"github.com/Dynatrace/dynatrace-bootstrapper/pkg/version"
 	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/keepalive"
+	upd "github.com/Dynatrace/dynatrace-bootstrapper/cmd/update"
 
 	"github.com/go-logr/logr"
 	"github.com/go-logr/zapr"
@@ -22,6 +23,7 @@ const (
 
 	SourceFolderFlag   = "source"
 	TargetFolderFlag   = "target"
+	UpdateFlag 		   = "update"
 	DebugFlag          = "debug"
 	SuppressErrorsFlag = "suppress-error"
 	KeepAliveFlag      = "keep-alive"
@@ -49,8 +51,9 @@ var (
 	areErrorsSuppressed bool
 	keepAlive           bool
 
-	sourceFolder string
-	targetFolder string
+	sourceFolder 		string
+	targetFolder 		string
+	update 				bool
 )
 
 func AddFlags(cmd *cobra.Command) {
@@ -60,6 +63,8 @@ func AddFlags(cmd *cobra.Command) {
 	cmd.PersistentFlags().StringVar(&targetFolder, TargetFolderFlag, "", "Base path where to copy the codemodule TO.")
 	_ = cmd.MarkPersistentFlagRequired(TargetFolderFlag)
 
+	cmd.PersistentFlags().BoolVar(&update, UpdateFlag, false, "(Optional) Ensures version aware update if using persistant storage.")
+	
 	cmd.PersistentFlags().BoolVar(&isDebug, DebugFlag, false, "(Optional) Enables debug logs.")
 
 	cmd.PersistentFlags().Lookup(DebugFlag).NoOptDefVal = "true"
@@ -86,43 +91,62 @@ func run(fs afero.Fs) func(cmd *cobra.Command, _ []string) error {
 			Fs: fs,
 		}
 
-		err := move.Execute(log, aferoFs, sourceFolder, targetFolder)
-		if err != nil {
-			if areErrorsSuppressed {
-				log.Error(err, "error during moving, the error was suppressed")
+		executeMove:=true
+		if update {
+			updateable,err:=upd.CheckUpdate(log,aferoFs,sourceFolder,targetFolder)
+			if err != nil {
+				return err
+			}
+			executeMove = updateable
+			if executeMove {
+				targetFolder = upd.GetVersionTargetDirectory()
+				log.Info("Continue update copying files to: "+targetFolder);
+			}
+		} 
 
-				return nil
+		if executeMove {
+			err := move.Execute(log, aferoFs, sourceFolder, targetFolder)
+			if err != nil {
+				if areErrorsSuppressed {
+					log.Error(err, "error during moving, the error was suppressed")
+
+					return nil
+				}
+
+				log.Error(err, "error during configuration")
+
+				return err
 			}
 
-			log.Error(err, "error during configuration")
+			err = configure.SetupOneAgent(log, aferoFs, targetFolder)
+			if err != nil {
+				if areErrorsSuppressed {
+					log.Error(err, "error during oneagent setup, the error was suppressed")
 
-			return err
-		}
+					return nil
+				}
 
-		err = configure.SetupOneAgent(log, aferoFs, targetFolder)
-		if err != nil {
-			if areErrorsSuppressed {
-				log.Error(err, "error during oneagent setup, the error was suppressed")
+				log.Error(err, "error during configuration")
 
-				return nil
+				return err
 			}
 
-			log.Error(err, "error during configuration")
+			err = configure.EnrichWithMetadata(log, aferoFs)
+			if err != nil {
+				if areErrorsSuppressed {
+					log.Error(err, "error during enrichment, the error was suppressed")
 
-			return err
-		}
+					return nil
+				}
 
-		err = configure.EnrichWithMetadata(log, aferoFs)
-		if err != nil {
-			if areErrorsSuppressed {
-				log.Error(err, "error during enrichment, the error was suppressed")
+				log.Error(err, "error during enrichment")
 
-				return nil
+				return err
 			}
 
-			log.Error(err, "error during enrichment")
-
-			return err
+			if (update) {
+				return upd.CreateCurrentVersionSymlink(log,aferoFs)
+			}
 		}
 
 		if keepAlive {
